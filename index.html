@@ -2092,6 +2092,10 @@ body[data-step="2"] .mk{display:none}
       <article class="fm-card" data-cat="coffee" data-name="Cold Brew Peach" data-variant="cold-brew-peach"><div class="fm-photo"><button class="fm-heart" aria-label="Favorit">♡</button><div class="cupimg noimg" role="img" aria-label="Cold Brew Peach">🍑</div></div><div class="fm-body"><div class="fm-name">Cold Brew Peach</div><div class="fm-desc">Cold brew halus beraroma peach yang manis harum. Segar, ringan, dan beda dari biasanya.</div><div class="fm-bottom"><div class="fm-price">Rp24.000</div></div></div></article>
     </div>
     <div class="fm-empty" id="fmEmpty">Menu yang kamu cari belum tersedia.</div>
+    <section id="botol" hidden style="margin:18px 0">
+      <div class="fm-section-head"><h2>🍾 Ice Coffee Latte Botol</h2><small>250 ml · 500 ml · 1 liter</small></div>
+      <div id="botolList" style="display:grid;gap:10px"></div>
+    </section>
     <section class="lk" id="lokasi" aria-label="Lokasi Famuha Coffee" hidden>
       <div class="fm-section-head"><h2>Lokasi Kami</h2><small>Ketuk kartu untuk lihat di peta</small></div>
       <div id="lk-map"></div>
@@ -3221,10 +3225,10 @@ body[data-step="2"] .fq{display:none}
         return {
           qty: item.qty,
           variant: LABELS.variant[item.variant],
-          temp: LABELS.temp[item.temp],
+          temp: item.botol ? '-' : LABELS.temp[item.temp],
           shots: shotLabel_(item) || '-',
-          sugar: LABELS.sugar[item.sugar],
-          ice: item.temp === 'hot' ? '-' : LABELS.ice[item.ice],
+          sugar: item.botol ? '-' : LABELS.sugar[item.sugar],
+          ice: item.botol || item.temp === 'hot' ? '-' : LABELS.ice[item.ice],
           unitPrice: item.unitPrice,
           lineTotal: item.unitPrice * item.qty,
           promo: item.promo || '',
@@ -3577,7 +3581,7 @@ body[data-step="2"] .fq{display:none}
       listEl.innerHTML = '<div class="cart-empty">Belum ada pesanan — pilih varian lalu tekan "Tambah ke Pesanan"</div>';
     } else {
       listEl.innerHTML = cart.map(function(item){
-        var meta = [LABELS.temp[item.temp], shotLabel_(item), LABELS.sugar[item.sugar], item.temp === 'hot' ? null : LABELS.ice[item.ice], item.promo === 'weekend' ? '🎉 Promo Weekend' : null, item.promo === 'tbv' ? '🏡 Promo TBV Gayub' : null, item.menuPromo ? '🔥 Harga Promo' : null].filter(Boolean).join(' · ');
+        var meta = item.botol ? 'Kemasan botol' : [LABELS.temp[item.temp], shotLabel_(item), LABELS.sugar[item.sugar], item.temp === 'hot' ? null : LABELS.ice[item.ice], item.promo === 'weekend' ? '🎉 Promo Weekend' : null, item.promo === 'tbv' ? '🏡 Promo TBV Gayub' : null, item.menuPromo ? '🔥 Harga Promo' : null].filter(Boolean).join(' · ');
         var lineTotal = item.unitPrice * item.qty;
         return '<div class="cart-item" data-id="' + item.id + '">'
           + '<div class="cart-item-info">'
@@ -3645,7 +3649,8 @@ body[data-step="2"] .fq{display:none}
       lines.push('- Jadwal: ' + formatScheduleLabel_(state.scheduleDate, state.scheduleTime));
     }
     cart.forEach(function(item){
-      lines.push('- ' + item.qty + 'x ' + LABELS.variant[item.variant] + ' (' + LABELS.temp[item.temp] + (shotLabel_(item) ? ', ' + shotLabel_(item) : '') + ', ' + LABELS.sugar[item.sugar] + (item.temp === 'hot' ? '' : ', ' + LABELS.ice[item.ice]) + ')' + (item.promo === 'weekend' ? ' [Promo Weekend]' : '') + (item.promo === 'tbv' ? ' [Promo TBV Gayub]' : '') + (item.menuPromo ? ' [Promo Harga]' : '') + ' — ' + idr(item.unitPrice * item.qty));
+      if (item.botol) lines.push('- ' + item.qty + 'x ' + LABELS.variant[item.variant] + ' = ' + idr(item.unitPrice * item.qty));
+      else lines.push('- ' + item.qty + 'x ' + LABELS.variant[item.variant] + ' (' + LABELS.temp[item.temp] + (shotLabel_(item) ? ', ' + shotLabel_(item) : '') + ', ' + LABELS.sugar[item.sugar] + (item.temp === 'hot' ? '' : ', ' + LABELS.ice[item.ice]) + ')' + (item.promo === 'weekend' ? ' [Promo Weekend]' : '') + (item.promo === 'tbv' ? ' [Promo TBV Gayub]' : '') + (item.menuPromo ? ' [Promo Harga]' : '') + ' — ' + idr(item.unitPrice * item.qty));
       if (item.note) lines.push('   📝 Catatan: ' + item.note);
     });
     if (orderNoteText_()) lines.push('- Catatan pesanan: ' + orderNoteText_());
@@ -3855,6 +3860,45 @@ body[data-step="2"] .fq{display:none}
     'mocha': { shots: 'single', noShot: true },
     'pistachio': { shots: 'single', noShot: true }
   };
+  // ---- Menu botol: disimpan di hiddenMenus sebagai botol::nama::harga250::harga500::harga1L ----
+  var BOTOL_SIZES = ['250 ml', '500 ml', '1 liter'], BOTOL_MENU = 'Ice Coffee Latte';
+  function parseBotol_(x){
+    var p = String(x).split('::');
+    if (p[0] !== 'botol' || !p[1]) return null;
+    return { name: p[1], prices: [2,3,4].map(function(i){ return parseInt(p[i], 10) || 0; }) };
+  }
+  function renderBotol_(){
+    var box = document.getElementById('botolList'); if (!box) return;
+    var list = HIDDEN_MENUS.map(parseBotol_).filter(function(m){ return m && m.name === BOTOL_MENU; }).slice(0, 1);
+    box.textContent = '';
+    document.getElementById('botol').hidden = !list.length;
+    list.forEach(function(m){
+      var card = document.createElement('div'), title = document.createElement('b'), row = document.createElement('div');
+      card.style.cssText = 'border:1px solid rgba(128,128,128,.3);border-radius:12px;padding:12px';
+      row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:8px';
+      title.textContent = m.name;
+      m.prices.forEach(function(price, i){
+        if (price <= 0) return;
+        var b = document.createElement('button'); b.type = 'button';
+        b.style.cssText = 'flex:1;min-width:90px;padding:8px;border-radius:10px;border:1px solid #03ac0e;background:#fff;color:#03ac0e;font-weight:700;cursor:pointer';
+        b.textContent = '+ ' + BOTOL_SIZES[i] + ' · ' + fmtRp_(price);
+        b.addEventListener('click', function(){ addBotol_(m.name, i, price); });
+        row.appendChild(b);
+      });
+      card.appendChild(title); card.appendChild(row); box.appendChild(card);
+    });
+  }
+  function addBotol_(name, i, price){
+    if (blockIfSoldOut_('latte', 'cold')) return;
+    var key = 'botol-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + i;
+    LABELS.variant[key] = name + ' (Botol ' + BOTOL_SIZES[i] + ')';
+    VARIANT_LOCKS[key] = { shots: 'single', noShot: true };
+    var old = cart.filter(function(it){ return it.variant === key; })[0];
+    if (old) old.qty++;
+    else cart.push({ id: cartIdSeq++, botol: true, variant: key, shots: 'single', sugar: 'normal-sugar', ice: 'normal', temp: 'cold', qty: 1, unitPrice: price, note: '' });
+    update();
+    if (window.famuhaToast) window.famuhaToast(LABELS.variant[key] + ' masuk keranjang', 2000);
+  }
   function shotLabel_(item){ var l = VARIANT_LOCKS[item.variant]; return (l && l.noShot) ? null : LABELS.shots[item.shots]; }
   var savedBeforeLock = { shots: 'single', sugar: 'normal-sugar', temp: 'cold' };
 
@@ -5045,6 +5089,7 @@ body[data-step="2"] .fq{display:none}
       }
     }
     applySoldOut_();
+    renderBotol_();
     try { update(); } catch (err){}
     try { showMenuPromoPopup_(false); } catch (err){}
     var cnt = document.getElementById('fmResultCount');
@@ -5219,6 +5264,19 @@ body[data-step="2"] .fq{display:none}
       var pCard = [].slice.call(document.querySelectorAll('#fmGrid .fm-card')).filter(function(c){ return c.dataset.name === name; })[0];
       var pb = pCard && pCard.dataset.variant ? admPromoButton_(pCard.dataset.variant, name) : null;
       row.appendChild(th); row.appendChild(info); row.appendChild(fl); row.appendChild(rs); row.appendChild(sb); if (pb) row.appendChild(pb); var nb = (window.famuhaNegoAdminButton && pCard && pCard.dataset.variant) ? window.famuhaNegoAdminButton(pCard.dataset.variant, name, function(){ return (window.famuhaDisplayedPrice && window.famuhaDisplayedPrice(pCard.dataset.variant)) || menuBasePrice_(pCard.dataset.variant) || 0; }, ADMIN_PIN) : null; if (nb) row.appendChild(nb); row.appendChild(dl); list.appendChild(row);
+    });
+    box.appendChild(admEl_('div', 'admin-section-title', 'Ice Coffee Latte Botol'));
+    box.appendChild(admEl_('div', 'adm-note', 'Isi harga tiap ukuran. Kosongkan atau isi 0 jika ukuran tidak dijual.'));
+    var botolNow = ADMIN_HIDDEN_DRAFT.map(parseBotol_).filter(function(m){ return m && m.name === BOTOL_MENU; })[0];
+    var botolInputs = BOTOL_SIZES.map(function(size, n){
+      var inp = admEl_('input'); inp.type = 'number'; inp.min = '0'; inp.step = '500';
+      inp.value = botolNow && botolNow.prices[n] ? botolNow.prices[n] : '';
+      inp.addEventListener('input', function(){
+        ADMIN_HIDDEN_DRAFT = ADMIN_HIDDEN_DRAFT.filter(function(x){ return !parseBotol_(x); });
+        ADMIN_HIDDEN_DRAFT.push(['botol', BOTOL_MENU].concat(botolInputs.map(function(f){ return Math.max(0, parseInt(f.value, 10) || 0); })).join('::'));
+      });
+      box.appendChild(admField_('Harga ' + size + ' (Rp)', inp));
+      return inp;
     });
     wrap.appendChild(box);
   }
